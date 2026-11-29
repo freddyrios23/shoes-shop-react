@@ -63,13 +63,13 @@ describe('Cart', () => {
     it('debe calcular el subtotal del producto', () => {
         renderizarCart([productoPrueba]);
 
-        expect(screen.getByText('$100000')).toBeTruthy();
+        expect(screen.getByText('$100.000')).toBeTruthy();
     });
 
     it('debe mostrar el total de la compra', () => {
         renderizarCart([productoPrueba]);
 
-        expect(screen.getByText('Total: $100000')).toBeTruthy();
+        expect(screen.getByText('Total: $100.000')).toBeTruthy();
     });
 
     it('debe aumentar la cantidad al pulsar +', () => {
@@ -107,7 +107,7 @@ describe('Cart', () => {
             screen.getByText('El carrito está vacío por ahora.')
         ).toBeTruthy();
 
-        expect(localStorage.getItem('carrito')).toBeNull();
+        expect(JSON.parse(localStorage.getItem('carrito'))).toEqual([]);
     });
 
     it('debe ir al checkout al pulsar Comprar ahora', () => {

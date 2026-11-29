@@ -5,17 +5,30 @@ import CheckoutForm from '../../src/components/molecules/CheckoutForm';
 
 // Simula las funciones y los datos que recibe el formulario.
 const propsIniciales = {
+    rut: '',
+    setRut: jasmine.createSpy('setRut'),
     nombre: '',
     setNombre: jasmine.createSpy('setNombre'),
     apellido: '',
     setApellido: jasmine.createSpy('setApellido'),
+    telefono: '',
+    setTelefono: jasmine.createSpy('setTelefono'),
     correo: '',
     setCorreo: jasmine.createSpy('setCorreo'),
     calle: '',
     setCalle: jasmine.createSpy('setCalle'),
     comuna: '',
     setComuna: jasmine.createSpy('setComuna'),
-    total: '29.990',
+    metodoPago: '',
+    setMetodoPago: jasmine.createSpy('setMetodoPago'),
+    metodoEnvio: '',
+    setMetodoEnvio: jasmine.createSpy('setMetodoEnvio'),
+    metodosPago: [],
+    metodosEnvio: [],
+    comunas: [],
+    cargandoCatalogos: false,
+    errorCatalogos: '',
+    total: 29990,
     realizarPago: jasmine.createSpy('realizarPago')
 };
 
@@ -27,8 +40,8 @@ describe('CheckoutForm', () => {
 
         expect(screen.getByText('Nombre')).toBeTruthy();
         expect(screen.getByText('Apellido')).toBeTruthy();
-        expect(screen.getByText('Correo Electrónico')).toBeTruthy();
-        expect(screen.getByText('Calle y Número')).toBeTruthy();
+        expect(screen.getByText('Correo electrónico')).toBeTruthy();
+        expect(screen.getByText('Calle y número')).toBeTruthy();
         expect(screen.getByText('Comuna')).toBeTruthy();
     });
 

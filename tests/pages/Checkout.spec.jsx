@@ -2,18 +2,32 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import Checkout from '../../src/pages/Checkout';
+import api from '../../src/services/api.js';
 
 describe('Checkout', () => {
 
     beforeEach(() => {
         localStorage.removeItem('carrito');
         spyOn(window, 'alert');
+        spyOn(api, 'get').and.callFake((url) => {
+            let data = [];
+
+            if (url.includes('metodo_pago')) {
+                data = [{ id: 1, nombre: 'Transferencia' }];
+            } else if (url.includes('metodos_envio')) {
+                data = [{ id: 1, nombre: 'Despacho' }];
+            } else if (url.includes('comunas')) {
+                data = [{ id: 1, nombre: 'Santiago' }];
+            }
+
+            return Promise.resolve({ data });
+        });
     });
 
-    function renderizarCheckout(productos = []) {
+    async function renderizarCheckout(productos = []) {
         localStorage.setItem('carrito', JSON.stringify(productos));
 
-        return render(
+        const resultado = render(
             <MemoryRouter initialEntries={['/checkout']}>
                 <Routes>
                     <Route
@@ -27,12 +41,25 @@ describe('Checkout', () => {
                 </Routes>
             </MemoryRouter>
         );
+
+        await screen.findByRole('option', { name: 'Santiago' });
+        return resultado;
     }
 
     function completarDatos() {
         fireEvent.change(
+            screen.getByPlaceholderText('Ej: 12.345.678-5'),
+            { target: { value: '12.345.678-5' } }
+        );
+
+        fireEvent.change(
             screen.getByPlaceholderText('Ingresa tu nombre'),
             { target: { value: 'Freddy' } }
+        );
+
+        fireEvent.change(
+            screen.getByPlaceholderText('Ej: +56912345678'),
+            { target: { value: '+56912345678' } }
         );
 
         fireEvent.change(
@@ -44,6 +71,10 @@ describe('Checkout', () => {
             screen.getByPlaceholderText('Ej: Av. Las Condes 1234'),
             { target: { value: 'Av. Principal 123' } }
         );
+
+        screen.getAllByRole('combobox').forEach((select) => {
+            fireEvent.change(select, { target: { value: '1' } });
+        });
     }
 
     function enviarFormulario() {
@@ -57,13 +88,15 @@ describe('Checkout', () => {
         fireEvent.submit(formulario);
     }
 
-    it('debe mostrar el formulario de checkout', () => {
-        renderizarCheckout();
+    it('debe mostrar el formulario de checkout', async () => {
+        await renderizarCheckout();
 
+        expect(screen.getByPlaceholderText('Ej: 12.345.678-5')).toBeTruthy();
         expect(
             screen.getByPlaceholderText('Ingresa tu nombre')
         ).toBeTruthy();
 
+        expect(screen.getByPlaceholderText('Ej: +56912345678')).toBeTruthy();
         expect(
             screen.getByPlaceholderText('ejemplo@correo.com')
         ).toBeTruthy();
@@ -73,8 +106,8 @@ describe('Checkout', () => {
         ).toBeTruthy();
     });
 
-    it('debe calcular el total del carrito', () => {
-        renderizarCheckout([
+    it('debe calcular el total del carrito', async () => {
+        await renderizarCheckout([
             {
                 id: 1,
                 nombre: 'Zapatillas',
@@ -85,23 +118,23 @@ describe('Checkout', () => {
 
         expect(
             screen.getByRole('heading', {
-                name: /total a pagar.*100000/i
+                name: /total a pagar.*100\.000/i
             })
         ).toBeTruthy();
     });
 
-    it('debe mostrar una alerta si faltan campos principales', () => {
-        renderizarCheckout();
+    it('debe mostrar una alerta si faltan campos obligatorios', async () => {
+        await renderizarCheckout([{ id: 1, precio: 1000, cantidad: 1 }]);
 
         enviarFormulario();
 
         expect(window.alert).toHaveBeenCalledWith(
-            'Por favor completa los campos principales.'
+            'Por favor completa todos los campos obligatorios.'
         );
     });
 
-    it('debe rechazar un correo inválido', () => {
-        renderizarCheckout();
+    it('debe rechazar un correo inválido', async () => {
+        await renderizarCheckout([{ id: 1, precio: 1000, cantidad: 1 }]);
         completarDatos();
 
         fireEvent.change(
@@ -111,13 +144,11 @@ describe('Checkout', () => {
 
         enviarFormulario();
 
-        expect(window.alert).toHaveBeenCalledWith(
-            jasmine.stringMatching(/correo válido/i)
-        );
+        expect(window.alert).toHaveBeenCalledWith('Por favor ingresa un correo válido.');
     });
 
-    it('debe rechazar un correo con puntos seguidos', () => {
-        renderizarCheckout();
+    it('debe rechazar un correo con puntos seguidos', async () => {
+        await renderizarCheckout([{ id: 1, precio: 1000, cantidad: 1 }]);
         completarDatos();
 
         fireEvent.change(
@@ -127,62 +158,41 @@ describe('Checkout', () => {
 
         enviarFormulario();
 
-        expect(window.alert).toHaveBeenCalledWith(
-            jasmine.stringMatching(/correo válido/i)
-        );
+        expect(window.alert).toHaveBeenCalledWith('Por favor ingresa un correo válido.');
     });
 
-    it('debe redirigir a la página de pago exitoso', () => {
-        renderizarCheckout([
+    it('debe validar los datos, pero aún no registrar la compra', async () => {
+        const carrito = [
             {
                 id: 1,
                 nombre: 'Zapatillas',
                 precio: 50000,
                 cantidad: 1
             }
-        ]);
+        ];
 
+        await renderizarCheckout(carrito);
         completarDatos();
         enviarFormulario();
 
-        expect(
-            screen.getByRole('heading', { name: 'Pago exitoso' })
-        ).toBeTruthy();
+        expect(window.alert).toHaveBeenCalledWith(
+            'Los datos del checkout fueron validados correctamente.'
+        );
+        expect(JSON.parse(localStorage.getItem('carrito'))).toEqual(carrito);
     });
 
-    it('debe eliminar el carrito después de pagar', () => {
-        renderizarCheckout([
-            {
-                id: 1,
-                nombre: 'Zapatillas',
-                precio: 50000,
-                cantidad: 1
-            }
-        ]);
-
+    it('debe impedir el pago si falta el correo', async () => {
+        await renderizarCheckout([{ id: 1, precio: 1000, cantidad: 1 }]);
         completarDatos();
-        enviarFormulario();
 
-        expect(localStorage.getItem('carrito')).toBeNull();
-    });
-
-    it('debe impedir el pago si falta el correo', () => {
-        renderizarCheckout();
-
-        fireEvent.change(
-            screen.getByPlaceholderText('Ingresa tu nombre'),
-            { target: { value: 'Freddy' } }
-        );
-
-        fireEvent.change(
-            screen.getByPlaceholderText('Ej: Av. Las Condes 1234'),
-            { target: { value: 'Av. Principal 123' } }
-        );
+        fireEvent.change(screen.getByPlaceholderText('ejemplo@correo.com'), {
+            target: { value: '' }
+        });
 
         enviarFormulario();
 
         expect(window.alert).toHaveBeenCalledWith(
-            'Por favor completa los campos principales.'
+            'Por favor completa todos los campos obligatorios.'
         );
     });
 

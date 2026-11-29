@@ -104,7 +104,6 @@ function Register() {
       }
     } catch (error) {
       console.error('Error al recuperar usuarios:', error);
-      usuarios = [];
     }
 
     // Normalizar datos para comparar

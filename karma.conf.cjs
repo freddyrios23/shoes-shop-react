@@ -6,7 +6,14 @@ module.exports = function (config) {
   config.set({
     frameworks: ['jasmine'],
 
-    files: ['tests/**/*.spec.jsx'],
+    files: [
+      {
+        pattern: 'public/**/*',
+        watched: false,
+        included: false
+      },
+      'tests/**/*.spec.jsx'
+    ],
 
     preprocessors: {
       'tests/**/*.spec.jsx': ['webpack']
@@ -32,6 +39,9 @@ module.exports = function (config) {
 
     browsers: ['ChromeHeadless'],
     reporters: ['progress'],
+    proxies: {
+      '/img/': '/base/public/img/'
+    },
     singleRun: true
   });
 };

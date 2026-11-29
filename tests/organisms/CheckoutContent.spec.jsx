@@ -6,17 +6,30 @@ import CheckoutContent from '../../src/components/organims/CheckoutContent';
 
 // Simulamos las propiedades que recibe CheckoutForm.
 const propsIniciales = {
+    rut: '',
+    setRut: jasmine.createSpy('setRut'),
     nombre: '',
     setNombre: jasmine.createSpy('setNombre'),
     apellido: '',
     setApellido: jasmine.createSpy('setApellido'),
+    telefono: '',
+    setTelefono: jasmine.createSpy('setTelefono'),
     correo: '',
     setCorreo: jasmine.createSpy('setCorreo'),
     calle: '',
     setCalle: jasmine.createSpy('setCalle'),
     comuna: '',
     setComuna: jasmine.createSpy('setComuna'),
-    total: '29.990',
+    metodoPago: '',
+    setMetodoPago: jasmine.createSpy('setMetodoPago'),
+    metodoEnvio: '',
+    setMetodoEnvio: jasmine.createSpy('setMetodoEnvio'),
+    metodosPago: [],
+    metodosEnvio: [],
+    comunas: [],
+    cargandoCatalogos: false,
+    errorCatalogos: '',
+    total: 29990,
     realizarPago: jasmine.createSpy('realizarPago')
 };
 
@@ -60,7 +73,7 @@ describe('CheckoutContent', () => {
 
         expect(screen.getByText('Nombre')).toBeTruthy();
         expect(screen.getByText('Apellido')).toBeTruthy();
-        expect(screen.getByText('Correo Electrónico')).toBeTruthy();
+        expect(screen.getByText('Correo electrónico')).toBeTruthy();
     });
 
     // Prueba 4: comprobar que se muestra el total a pagar.
