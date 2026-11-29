@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from "react";
 import { Routes, Route } from "react-router-dom";
 
@@ -24,11 +23,9 @@ import AdminLogin from "./pages/AdminLogin";
 import { obtenerCatalogoCompleto } from "./services/catalogoService";
 
 function App() {
-
-    // Estado que almacena todos los productos de la tienda.
     const [productos, setProductos] = useState([]);
 
-    // Carga los productos locales y los que vienen del backend.
+    // Cargar productos del catálogo
     useEffect(() => {
         const cargarProductos = async () => {
             const catalogo = await obtenerCatalogoCompleto();
@@ -40,61 +37,34 @@ function App() {
 
     return (
         <>
-            {/* Barra de navegación */}
             <NavBar />
 
-            {/* Rutas de la aplicación */}
             <Routes>
-
-                {/* Página principal */}
                 <Route
                     path="/"
                     element={<Home productos={productos} />}
                 />
 
-                {/* Catálogo de productos */}
                 <Route
                     path="/products"
                     element={<Products productos={productos} />}
                 />
 
-                {/* Detalle de un producto */}
                 <Route
                     path="/products/:id"
                     element={<ProductDetail productos={productos} />}
                 />
 
-                {/* Carrito de compras */}
-                <Route
-                    path="/cart"
-                    element={<Cart />}
-                />
+                <Route path="/cart" element={<Cart />} />
 
-                {/* Proceso de compra */}
-                <Route
-                    path="/checkout"
-                    element={<Checkout />}
-                />
+                <Route path="/checkout" element={<Checkout />} />
 
-                {/* Compra realizada */}
-                <Route
-                    path="/success"
-                    element={<SuccessPay />}
-                />
+                <Route path="/success" element={<SuccessPay />} />
 
-                {/* Inicio de sesión */}
-                <Route
-                    path="/login"
-                    element={<Login />}
-                />
+                <Route path="/login" element={<Login />} />
 
-                {/* Registro de usuarios */}
-                <Route
-                    path="/register"
-                    element={<Register />}
-                />
+                <Route path="/register" element={<Register />} />
 
-                {/* Administración */}
                 <Route
                     path="/AdminMode"
                     element={
@@ -105,26 +75,13 @@ function App() {
                     }
                 />
 
-                {/* Inicio de sesión administrador */}
-                <Route
-                    path="/admin-login"
-                    element={<AdminLogin />}
-                />
+                <Route path="/admin-login" element={<AdminLogin />} />
 
-                {/* Información y contacto */}
-                <Route
-                    path="/contact"
-                    element={<Contact />}
-                />
+                <Route path="/contact" element={<Contact />} />
 
-                <Route
-                    path="/about"
-                    element={<About />}
-                />
-
+                <Route path="/about" element={<About />} />
             </Routes>
 
-            {/* Pie de página */}
             <Footer />
         </>
     );
