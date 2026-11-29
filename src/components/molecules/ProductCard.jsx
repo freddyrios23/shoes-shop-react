@@ -1,70 +1,57 @@
+
+import { useState } from "react";
 import { Card } from "react-bootstrap";
 import Image from "../atoms/Image";
 import Button from "../atoms/Button";
 import CardBody from "./CardBody";
 import { useNavigate } from "react-router-dom";
+import { agregarProducto } from "../../services/carritoService";
 
 function ProductCard({ product }) {
-    // Permite navegar a la página de detalles
     const navigate = useNavigate();
 
-    // Función para agregar al carrito
+    // Obtener la imagen, independientemente de su formato
+    const imagenProducto = product.image || product.imagen || "/img/Adidas.jpg";
+
+    // Controlar si la imagen presenta algún error
+    const [imagenError, setImagenError] = useState(false);
+
+    // Agregar producto al carrito
     const agregarAlCarrito = () => {
-        const datosGuardados = localStorage.getItem('carrito');
-        let listaActual = [];
+        agregarProducto({
+            id: product.id,
+            nombre: product.name || product.nombre,
+            precio: product.price ?? product.precio,
+            imagen: imagenProducto,
+            descripcion: product.description || product.descripcion || ""
+        });
 
-        if (datosGuardados) {
-            listaActual = JSON.parse(datosGuardados);
-        }
-
-        // Buscamos si el producto ya existe en el carrito
-        let existe = false;
-        for (let i = 0; i < listaActual.length; i++) {
-            if (listaActual[i].id === product.id) {
-                let cant = listaActual[i].cantidad;
-                if (!cant) {
-                    cant = 1;
-                }
-                listaActual[i].cantidad = cant + 1;
-                existe = true;
-                break;
-            }
-        }
-
-        // Si no existe, lo agregamos como nuevo con cantidad 1
-        if (!existe) {
-            const productoAAgregar = {
-                id: product.id,
-                nombre: product.name,
-                precio: product.price,
-                imagen: product.image,
-                cantidad: 1
-            };
-            listaActual.push(productoAAgregar);
-        }
-
-        localStorage.setItem('carrito', JSON.stringify(listaActual));
-        alert('¡Producto agregado al carrito!');
+        alert("¡Producto agregado al carrito!");
     };
 
     return (
         <Card className="m-2 h-100">
-            {/* Imagen del zapato */}
-                <Image
-                    src={product.image}
-                    alt={product.name}
-                    className="product-image"
-                />
+
+            {/* Fotografía del producto */}
+            <Image
+                src={imagenError ? "/img/Adidas.jpg" : imagenProducto}
+                alt={product.name || product.nombre}
+                className="product-image"
+                onError={() => setImagenError(true)}
+            />
+
             <Card.Body>
-                {/* Nombre, descripción y precio */}
+
+                {/* Información del producto */}
                 <CardBody
-                    title={product.name}
-                    description={product.description}
-                    price={product.price}
+                    title={product.name || product.nombre}
+                    description={product.description || product.descripcion}
+                    price={product.price ?? product.precio}
                 />
 
-                <div className="d-flex gap-2 mt-auto" >
-                    {/* Botón para ver los detalles */}
+                {/* Botones */}
+                <div className="d-flex gap-2 mt-auto">
+
                     <Button
                         variant="primary"
                         onClick={() => navigate(`/products/${product.id}`)}
@@ -72,13 +59,13 @@ function ProductCard({ product }) {
                         Ver detalles
                     </Button>
 
-                    {/* Botón para agregar al carrito */}
                     <Button
                         variant="success"
                         onClick={agregarAlCarrito}
                     >
                         Añadir
                     </Button>
+
                 </div>
             </Card.Body>
         </Card>

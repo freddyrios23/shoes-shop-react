@@ -1,8 +1,13 @@
-import React from 'react';
 
-function Text({ children, variant = 'p', className }) {
-  const Tag = variant; 
-  return <Tag className={className}>{children}</Tag>;
+function Text({ children, variant = "p", className = "", ...props }) {
+    // La etiqueta HTML depende de la variante recibida
+    const Tag = variant;
+
+    return (
+        <Tag className={className} {...props}>
+            {children}
+        </Tag>
+    );
 }
 
 export default Text;
