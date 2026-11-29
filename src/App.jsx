@@ -52,28 +52,44 @@ function App() {
 
                     const producto = elemento;
 
-                    // Buscamos la imagen local correspondiente
+                    // Buscamos el producto local correspondiente
                     const productoLocal = productosIniciales.find(
-                        (p) => p.id === producto.id
+                        (p) => String(p.id) === String(producto.id)
                     );
 
                     return {
                         id: producto.id,
                         nombre: producto.nombre,
                         precio: producto.precio,
-                        imagen: producto.imagen || productoLocal?.imagen || "/img/Adidas.jpg"
+
+                        // Imagen de la API o imagen local de respaldo
+                        imagen: producto.imagen ||
+                            productoLocal?.imagen ||
+                            "/img/Adidas.jpg",
+
+                        // Descripción de la API o descripción local
+                        descripcion: producto.descripcion ||
+                            productoLocal?.descripcion ||
+                            ""
                     };
                 });
 
                 // Actualizamos los productos con los datos de la API
                 setProductos(productosAPI);
 
+                // Limpiamos posibles errores anteriores
+                setErrorApi("");
+
             } catch (error) {
 
                 console.error("Error al cargar productos:", error);
 
                 // Conservamos los productos locales si falla el backend
-                setErrorApi("No se pudo conectar con el servidor. Mostrando productos de respaldo.");
+                setProductos(productosIniciales);
+
+                setErrorApi(
+                    "No se pudo conectar con el servidor. Mostrando productos de respaldo."
+                );
 
             } finally {
 
@@ -91,8 +107,14 @@ function App() {
             <NavBar />
 
             <Routes>
-                <Route path="/" element={<Home />} />
 
+                {/* Página principal */}
+                <Route
+                    path="/"
+                    element={<Home />}
+                />
+
+                {/* Catálogo de productos */}
                 <Route
                     path="/products"
                     element={
@@ -104,13 +126,49 @@ function App() {
                     }
                 />
 
-                <Route path="/products/:id" element={<ProductDetail productos={productos} />}/>
-                <Route path="/cart" element={<Cart />} />
-                <Route path="/checkout" element={<Checkout />} />
-                <Route path="/pago-exitoso" element={<SuccessPay />} />
-                <Route path="/login" element={<Login />} />
-                <Route path="/register" element={<Register />} />
+                {/* Detalle de cada producto */}
+                <Route
+                    path="/products/:id"
+                    element={
+                        <ProductDetail
+                            productos={productos}
+                            cargando={cargando}
+                            errorApi={errorApi}
+                        />
+                    }
+                />
 
+                {/* Carrito de compras */}
+                <Route
+                    path="/cart"
+                    element={<Cart />}
+                />
+
+                {/* Proceso de compra */}
+                <Route
+                    path="/checkout"
+                    element={<Checkout />}
+                />
+
+                {/* Confirmación de pago */}
+                <Route
+                    path="/pago-exitoso"
+                    element={<SuccessPay />}
+                />
+
+                {/* Inicio de sesión */}
+                <Route
+                    path="/login"
+                    element={<Login />}
+                />
+
+                {/* Registro de usuarios */}
+                <Route
+                    path="/register"
+                    element={<Register />}
+                />
+
+                {/* Administración de productos */}
                 <Route
                     path="/Adminmode"
                     element={
@@ -121,9 +179,23 @@ function App() {
                     }
                 />
 
-                <Route path="/Contact" element={<Contact />} />
-                <Route path="/About" element={<About />} />
-                <Route path="/admin-login" element={<AdminLogin />} />
+                {/* Otras páginas */}
+                <Route
+                    path="/Contact"
+                    element={<Contact />}
+                />
+
+                <Route
+                    path="/About"
+                    element={<About />}
+                />
+
+                {/* Inicio de sesión administrador */}
+                <Route
+                    path="/admin-login"
+                    element={<AdminLogin />}
+                />
+
             </Routes>
 
             <Footer />
