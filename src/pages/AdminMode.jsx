@@ -1,166 +1,270 @@
 
-import { useState, useEffect } from 'react';
-import { Container, Card, Row, Col } from 'react-bootstrap';
-
-import Button from '../components/atoms/Button';
-import Text from '../components/atoms/Text';
-import { Input } from '../components/atoms/Input';
-
-import ProductForm from '../components/molecules/ProductForm';
-
-import { obtenerMarcas } from "../services/marcasService";
+import { useCallback, useEffect, useState } from "react";
 import {
-    registrarZapatilla,
-    actualizarZapatilla,
-    eliminarZapatilla
-} from "../services/zapatillasService";
+    Alert,
+    Button,
+    Card,
+    Col,
+    Container,
+    Form,
+    Row,
+    Spinner
+} from "react-bootstrap";
 
-function AdminMode({ productos, setProductos }) {
+import Text from "../components/atoms/Text";
+import api from "../services/api";
 
-    // Guardamos las marcas que vienen del backend
+// Extraer listas desde respuestas normales o Spring HATEOAS
+function extraerLista(data) {
+    if (Array.isArray(data)) return data;
+
+    if (!data?._embedded) return [];
+
+    return Object.values(data._embedded).find(Array.isArray) || [];
+}
+
+// Normalizar los datos recibidos del backend
+function normalizarZapatilla(zapatilla) {
+    return {
+        id: zapatilla.id,
+        nombre: zapatilla.nombre || "",
+        precio: zapatilla.precio ?? 0,
+        stock: zapatilla.stock ?? 0,
+        imagen: zapatilla.imagen || "",
+        marcaId: zapatilla.marcaId ?? zapatilla.marca?.id ?? "",
+        nombreMarca: zapatilla.nombreMarca || zapatilla.marca?.nombre || ""
+    };
+}
+
+function AdminMode({ setProductos }) {
+    // Productos y marcas
+    const [productos, setProductosLocales] = useState([]);
     const [marcas, setMarcas] = useState([]);
 
-    // Guardamos la marca seleccionada
+    // Estados del formulario de registro
+    const [nombre, setNombre] = useState("");
+    const [precio, setPrecio] = useState("");
+    const [stock, setStock] = useState("");
+    const [imagen, setImagen] = useState("");
     const [marcaId, setMarcaId] = useState("");
 
-    // Estados del formulario para agregar
-    const [nombre, setNombre] = useState('');
-    const [precio, setPrecio] = useState('');
-    const [imagen, setImagen] = useState('');
-
-    // Estados para editar productos
+    // Estados del formulario de edición
     const [idEditar, setIdEditar] = useState(null);
-    const [nombreEditar, setNombreEditar] = useState('');
-    const [precioEditar, setPrecioEditar] = useState('');
+    const [formularioEdicion, setFormularioEdicion] = useState({});
 
-    // Consultar marcas al abrir el administrador
+    // Estados de carga y mensajes
+    const [cargando, setCargando] = useState(true);
+    const [guardando, setGuardando] = useState(false);
+    const [mensaje, setMensaje] = useState(null);
+
+    // Cargar zapatillas y marcas desde el backend
+    const cargarDatos = useCallback(async () => {
+        try {
+            const [respuestaZapatillas, respuestaMarcas] =
+                await Promise.all([
+                    api.get("/api/v1/zapatillas"),
+                    api.get("/api/v1/marcas")
+                ]);
+
+            const listaZapatillas = extraerLista(
+                respuestaZapatillas.data
+            ).map(normalizarZapatilla);
+
+            const listaMarcas = extraerLista(respuestaMarcas.data);
+
+            setProductosLocales(listaZapatillas);
+            setMarcas(listaMarcas);
+
+            // Actualizar también el catálogo general
+            if (setProductos) {
+                setProductos(listaZapatillas);
+            }
+
+        } catch (error) {
+            console.error("Error al cargar datos:", error);
+
+            setMensaje({
+                tipo: "danger",
+                texto: "No se pudieron cargar los productos y las marcas."
+            });
+        } finally {
+            setCargando(false);
+        }
+    }, [setProductos]);
+
     useEffect(() => {
+        cargarDatos();
+    }, [cargarDatos]);
 
-        const cargarMarcas = async () => {
-            try {
-                const respuesta = await obtenerMarcas();
+    // Limpiar formulario de registro
+    function limpiarFormulario() {
+        setNombre("");
+        setPrecio("");
+        setStock("");
+        setImagen("");
+        setMarcaId("");
+    }
 
-                const lista = respuesta?._embedded?.marcaDTOList || [];
+    // Validar los datos antes de enviar
+    function validarDatos(datos) {
+        if (!datos.nombre?.trim()) {
+            return "El nombre de la zapatilla es obligatorio.";
+        }
 
-                setMarcas(lista);
+        if (
+            datos.precio === "" ||
+            !Number.isFinite(Number(datos.precio)) ||
+            Number(datos.precio) < 0
+        ) {
+            return "El precio debe ser mayor o igual a cero.";
+        }
 
-            } catch (error) {
-                console.error("Error al cargar marcas:", error);
-                alert("No se pudieron cargar las marcas.");
+        if (
+            datos.stock === "" ||
+            !Number.isInteger(Number(datos.stock)) ||
+            Number(datos.stock) < 0
+        ) {
+            return "El stock debe ser un número entero mayor o igual a cero.";
+        }
+
+        if (!datos.marcaId) {
+            return "Debes seleccionar una marca.";
+        }
+
+        return null;
+    }
+
+    // Construir objeto que recibe Spring Boot
+    function crearCuerpo(datos) {
+        return {
+            nombre: datos.nombre.trim(),
+            precio: Number(datos.precio),
+            stock: Number(datos.stock),
+            imagen: datos.imagen?.trim() || "",
+            marca: {
+                id: Number(datos.marcaId)
             }
         };
+    }
 
-        cargarMarcas();
+    // Registrar una zapatilla
+    async function agregarProducto(evento) {
+        evento.preventDefault();
 
-    }, []);
+        const errorValidacion = validarDatos({
+            nombre,
+            precio,
+            stock,
+            marcaId
+        });
 
-    // Registrar zapatilla en Spring Boot
-    async function agregarProducto() {
-
-        if (nombre.trim() === '' || precio === '' || marcaId === '') {
-            alert('Debe completar el nombre, precio y seleccionar una marca');
+        if (errorValidacion) {
+            setMensaje({
+                tipo: "danger",
+                texto: errorValidacion
+            });
             return;
         }
 
+        setGuardando(true);
+        setMensaje(null);
+
         try {
-
-            const nuevaZapatilla = {
-                nombre: nombre.trim(),
-                precio: Number(precio),
-                imagen: imagen,
-                marca: {
-                    id: Number(marcaId)
-                }
-            };
-
-            const respuesta = await registrarZapatilla(nuevaZapatilla);
-
-            const marcaSeleccionada = marcas.find(
-                (marca) => Number(marca.id) === Number(marcaId)
+            await api.post(
+                "/api/v1/zapatillas",
+                crearCuerpo({ nombre, precio, stock, imagen, marcaId })
             );
 
-            const productoCreado = {
-                ...respuesta,
-                marcaId: Number(marcaId),
-                nombreMarca: marcaSeleccionada?.nombre || '',
-                imagen: respuesta.imagen || imagen
-            };
+            limpiarFormulario();
+            await cargarDatos();
 
-            setProductos([...productos, productoCreado]);
-
-            // Limpiar formulario
-            setNombre('');
-            setPrecio('');
-            setImagen('');
-            setMarcaId('');
-
-            alert('¡Zapatilla registrada correctamente!');
+            setMensaje({
+                tipo: "success",
+                texto: "La zapatilla se registró correctamente."
+            });
 
         } catch (error) {
+            console.error("Error al registrar:", error);
 
-            console.error("Error al registrar zapatilla:", error);
-
-            alert(
-                error.response?.data?.message ||
-                "No se pudo registrar la zapatilla."
-            );
+            setMensaje({
+                tipo: "danger",
+                texto: error.response?.data?.message ||
+                    "No se pudo registrar la zapatilla."
+            });
+        } finally {
+            setGuardando(false);
         }
     }
 
-    // Seleccionar producto para editar
+    // Seleccionar una zapatilla para editar
     function editarProducto(producto) {
         setIdEditar(producto.id);
-        setNombreEditar(producto.nombre);
-        setPrecioEditar(producto.precio);
+
+        setFormularioEdicion({
+            nombre: producto.nombre,
+            precio: String(producto.precio),
+            stock: String(producto.stock),
+            imagen: producto.imagen,
+            marcaId: String(producto.marcaId || "")
+        });
+
+        setMensaje(null);
     }
 
-    // Guardar cambios del producto en Spring Boot
-    async function guardarEdicion() {
+    // Actualizar campos del formulario de edición
+    function cambiarCampoEdicion(campo, valor) {
+        setFormularioEdicion(actual => ({
+            ...actual,
+            [campo]: valor
+        }));
+    }
 
-        if (nombreEditar.trim() === '' || precioEditar === '') {
-            alert('Debe completar el nombre y el precio');
+    // Guardar cambios de una zapatilla
+    async function guardarEdicion(id) {
+        const errorValidacion = validarDatos(formularioEdicion);
+
+        if (errorValidacion) {
+            setMensaje({
+                tipo: "danger",
+                texto: errorValidacion
+            });
             return;
         }
 
+        setGuardando(true);
+        setMensaje(null);
+
         try {
-            const datosActualizados = {
-                nombre: nombreEditar.trim(),
-                precio: Number(precioEditar)
-            };
-
-            const respuesta = await actualizarZapatilla(
-                idEditar,
-                datosActualizados
+            await api.patch(
+                `/api/v1/zapatillas/${id}`,
+                crearCuerpo(formularioEdicion)
             );
-
-            // Actualizamos el producto en React
-            setProductos(productos.map(p =>
-                p.id === idEditar
-                    ? {
-                        ...p,
-                        nombre: respuesta.nombre,
-                        precio: respuesta.precio
-                    }
-                    : p
-            ));
 
             setIdEditar(null);
+            setFormularioEdicion({});
 
-            alert('¡Zapatilla actualizada correctamente!');
+            await cargarDatos();
+
+            setMensaje({
+                tipo: "success",
+                texto: "Los datos se actualizaron correctamente."
+            });
 
         } catch (error) {
-            console.error("Error al actualizar zapatilla:", error);
+            console.error("Error al actualizar:", error);
 
-            alert(
-                error.response?.data?.message ||
-                "No se pudo actualizar la zapatilla."
-            );
+            setMensaje({
+                tipo: "danger",
+                texto: error.response?.data?.message ||
+                    "No se pudieron guardar los cambios."
+            });
+        } finally {
+            setGuardando(false);
         }
-    }   
-    
-    // Eliminar zapatilla desde Spring Boot
-    async function eliminarProducto(id) {
+    }
 
+    // Eliminar una zapatilla
+    async function eliminarProducto(id) {
         const confirmar = window.confirm(
             "¿Estás seguro de que deseas eliminar esta zapatilla?"
         );
@@ -168,138 +272,334 @@ function AdminMode({ productos, setProductos }) {
         if (!confirmar) return;
 
         try {
+            await api.delete(`/api/v1/zapatillas/${id}`);
 
-            await eliminarZapatilla(id);
+            if (idEditar === id) {
+                setIdEditar(null);
+                setFormularioEdicion({});
+            }
 
-            // Actualizamos el listado de React
-            setProductos(productos.filter(p => p.id !== id));
+            await cargarDatos();
 
-            alert("¡Zapatilla eliminada correctamente!");
+            setMensaje({
+                tipo: "success",
+                texto: "La zapatilla se eliminó correctamente."
+            });
 
         } catch (error) {
+            console.error("Error al eliminar:", error);
 
-            console.error("Error al eliminar zapatilla:", error);
-
-            alert(
-                error.response?.data?.message ||
-                "No se pudo eliminar la zapatilla."
-            );
+            setMensaje({
+                tipo: "danger",
+                texto: error.response?.data?.message ||
+                    "No se pudo eliminar la zapatilla."
+            });
         }
     }
 
     return (
         <Container className="my-5">
 
-            <Text variant="h1">Modo administrador</Text>
+            <Text variant="h1">
+                Administración de zapatillas
+            </Text>
 
-            {/* Formulario separado en una molécula */}
-            <ProductForm
-                nombre={nombre}
-                setNombre={setNombre}
-                precio={precio}
-                setPrecio={setPrecio}
-                imagen={imagen}
-                setImagen={setImagen}
-                marcas={marcas}
-                marcaId={marcaId}
-                setMarcaId={setMarcaId}
-                onSubmit={agregarProducto}
-            />
+            <p>
+                Registra y administra los productos disponibles en Shoes Shop.
+            </p>
 
-            {/* Listado de productos */}
-            <Row>
-                {productos.map(producto => (
-                    <Col xs={12} sm={6} lg={4} key={producto.id}>
+            {mensaje && (
+                <Alert
+                    variant={mensaje.tipo}
+                    dismissible
+                    onClose={() => setMensaje(null)}
+                >
+                    {mensaje.texto}
+                </Alert>
+            )}
 
-                        <Card
-                            className="my-3 p-3"
-                            style={{ width: '100%', minHeight: '350px' }}
+            {/* Formulario para registrar productos */}
+            <Card className="p-3 mb-4">
+                <Card.Body>
+                    <Card.Title>
+                        Registrar nueva zapatilla
+                    </Card.Title>
+
+                    <Form onSubmit={agregarProducto}>
+                        <Row>
+                            <Col md={6}>
+                                <Form.Group className="mb-3">
+                                    <Form.Label>Nombre</Form.Label>
+                                    <Form.Control
+                                        value={nombre}
+                                        onChange={e => setNombre(e.target.value)}
+                                        placeholder="Nombre de la zapatilla"
+                                        required
+                                    />
+                                </Form.Group>
+                            </Col>
+
+                            <Col md={3}>
+                                <Form.Group className="mb-3">
+                                    <Form.Label>Precio</Form.Label>
+                                    <Form.Control
+                                        type="number"
+                                        min="0"
+                                        step="1"
+                                        value={precio}
+                                        onChange={e => setPrecio(e.target.value)}
+                                        placeholder="Precio"
+                                        required
+                                    />
+                                </Form.Group>
+                            </Col>
+
+                            <Col md={3}>
+                                <Form.Group className="mb-3">
+                                    <Form.Label>Stock</Form.Label>
+                                    <Form.Control
+                                        type="number"
+                                        min="0"
+                                        step="1"
+                                        value={stock}
+                                        onChange={e => setStock(e.target.value)}
+                                        placeholder="Unidades disponibles"
+                                        required
+                                    />
+                                </Form.Group>
+                            </Col>
+                        </Row>
+
+                        <Row>
+                            <Col md={6}>
+                                <Form.Group className="mb-3">
+                                    <Form.Label>Imagen (URL)</Form.Label>
+                                    <Form.Control
+                                        value={imagen}
+                                        onChange={e => setImagen(e.target.value)}
+                                        placeholder="https://..."
+                                    />
+                                </Form.Group>
+                            </Col>
+
+                            <Col md={6}>
+                                <Form.Group className="mb-3">
+                                    <Form.Label>Marca</Form.Label>
+                                    <Form.Select
+                                        value={marcaId}
+                                        onChange={e => setMarcaId(e.target.value)}
+                                        required
+                                    >
+                                        <option value="">
+                                            Selecciona una marca
+                                        </option>
+
+                                        {marcas.map(marca => (
+                                            <option
+                                                key={marca.id}
+                                                value={marca.id}
+                                            >
+                                                {marca.nombre}
+                                            </option>
+                                        ))}
+                                    </Form.Select>
+                                </Form.Group>
+                            </Col>
+                        </Row>
+
+                        <Button
+                            type="submit"
+                            variant="success"
+                            disabled={guardando || marcas.length === 0}
                         >
+                            {guardando ? "Guardando..." : "Registrar zapatilla"}
+                        </Button>
+                    </Form>
+                </Card.Body>
+            </Card>
 
-                            <Card.Img
-                                src={producto.imagen}
-                                style={{
-                                    width: '150px',
-                                    height: '120px',
-                                    objectFit: 'contain'
-                                }}
-                            />
+            {/* Listado de zapatillas */}
+            <h2 className="mb-3">Zapatillas registradas</h2>
 
-                            <Card.Body>
+            {cargando ? (
+                <div className="text-center my-4">
+                    <Spinner animation="border" />
+                    <p>Cargando zapatillas...</p>
+                </div>
+            ) : productos.length === 0 ? (
+                <Alert variant="info">
+                    No hay zapatillas registradas en la base de datos.
+                </Alert>
+            ) : (
+                <Row>
+                    {productos.map(producto => (
+                        <Col
+                            xs={12}
+                            md={6}
+                            lg={4}
+                            key={producto.id}
+                            className="mb-3"
+                        >
+                            <Card className="h-100 p-2">
 
-                                <Text variant="h5">
-                                    {producto.nombre}
-                                </Text>
-
-                                <Text variant="p">
-                                    Precio: ${producto.precio}
-                                </Text>
-
-                                {idEditar === producto.id && (
-                                    <div>
-
-                                        <Input
-                                            type="text"
-                                            className="mb-2"
-                                            value={nombreEditar}
-                                            onChange={(e) => setNombreEditar(e.target.value)}
-                                            placeholder="Nuevo nombre"
-                                        />
-
-                                        <Input
-                                            type="number"
-                                            className="mb-2"
-                                            value={precioEditar}
-                                            onChange={(e) => setPrecioEditar(e.target.value)}
-                                            placeholder="Nuevo precio"
-                                        />
-
-                                    </div>
+                                {producto.imagen && (
+                                    <Card.Img
+                                        variant="top"
+                                        src={producto.imagen}
+                                        alt={producto.nombre}
+                                        style={{
+                                            height: "150px",
+                                            objectFit: "contain"
+                                        }}
+                                    />
                                 )}
 
-                                <div
-                                    className="botones-admin"
-                                    style={{
-                                        display: 'flex',
-                                        gap: '20px'
-                                    }}
-                                >
+                                <Card.Body>
+                                    {idEditar === producto.id ? (
+                                        <>
+                                            <Form.Group className="mb-2">
+                                                <Form.Label>Nombre</Form.Label>
+                                                <Form.Control
+                                                    value={formularioEdicion.nombre}
+                                                    onChange={e =>
+                                                        cambiarCampoEdicion(
+                                                            "nombre",
+                                                            e.target.value
+                                                        )
+                                                    }
+                                                />
+                                            </Form.Group>
 
-                                    <Button
-                                        variant="warning"
-                                        size="md"
-                                        style={{ width: '80px' }}
-                                        onClick={() => editarProducto(producto)}
-                                    >
-                                        Editar
-                                    </Button>
+                                            <Form.Group className="mb-2">
+                                                <Form.Label>Precio</Form.Label>
+                                                <Form.Control
+                                                    type="number"
+                                                    min="0"
+                                                    value={formularioEdicion.precio}
+                                                    onChange={e =>
+                                                        cambiarCampoEdicion(
+                                                            "precio",
+                                                            e.target.value
+                                                        )
+                                                    }
+                                                />
+                                            </Form.Group>
 
-                                    <Button
-                                        variant="danger"
-                                        size="md"
-                                        style={{ width: '90px' }}
-                                        onClick={() => eliminarProducto(producto.id)}
-                                    >
-                                        Eliminar
-                                    </Button>
+                                            <Form.Group className="mb-2">
+                                                <Form.Label>Stock</Form.Label>
+                                                <Form.Control
+                                                    type="number"
+                                                    min="0"
+                                                    value={formularioEdicion.stock}
+                                                    onChange={e =>
+                                                        cambiarCampoEdicion(
+                                                            "stock",
+                                                            e.target.value
+                                                        )
+                                                    }
+                                                />
+                                            </Form.Group>
 
-                                    <Button
-                                        variant="success"
-                                        style={{ width: '90px' }}
-                                        onClick={guardarEdicion}
-                                    >
-                                        Guardar
-                                    </Button>
+                                            <Form.Group className="mb-2">
+                                                <Form.Label>Imagen (URL)</Form.Label>
+                                                <Form.Control
+                                                    value={formularioEdicion.imagen}
+                                                    onChange={e =>
+                                                        cambiarCampoEdicion(
+                                                            "imagen",
+                                                            e.target.value
+                                                        )
+                                                    }
+                                                />
+                                            </Form.Group>
 
-                                </div>
+                                            <Form.Group className="mb-3">
+                                                <Form.Label>Marca</Form.Label>
+                                                <Form.Select
+                                                    value={formularioEdicion.marcaId}
+                                                    onChange={e =>
+                                                        cambiarCampoEdicion(
+                                                            "marcaId",
+                                                            e.target.value
+                                                        )
+                                                    }
+                                                >
+                                                    <option value="">
+                                                        Selecciona una marca
+                                                    </option>
 
-                            </Card.Body>
-                        </Card>
+                                                    {marcas.map(marca => (
+                                                        <option
+                                                            key={marca.id}
+                                                            value={marca.id}
+                                                        >
+                                                            {marca.nombre}
+                                                        </option>
+                                                    ))}
+                                                </Form.Select>
+                                            </Form.Group>
 
-                    </Col>
-                ))}
-            </Row>
+                                            <div className="d-flex gap-2">
+                                                <Button
+                                                    variant="success"
+                                                    onClick={() => guardarEdicion(producto.id)}
+                                                    disabled={guardando}
+                                                >
+                                                    Guardar
+                                                </Button>
 
+                                                <Button
+                                                    variant="secondary"
+                                                    onClick={() => setIdEditar(null)}
+                                                    disabled={guardando}
+                                                >
+                                                    Cancelar
+                                                </Button>
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Card.Title>
+                                                {producto.nombre}
+                                            </Card.Title>
+
+                                            <Card.Text>
+                                                Precio: ${Number(producto.precio).toLocaleString("es-CL")}
+                                            </Card.Text>
+
+                                            <Card.Text>
+                                                Stock: {producto.stock} unidades
+                                            </Card.Text>
+
+                                            <Card.Text>
+                                                Marca: {producto.nombreMarca ||
+                                                    marcas.find(m => Number(m.id) === Number(producto.marcaId))?.nombre ||
+                                                    "Sin marca"}
+                                            </Card.Text>
+
+                                            <div className="d-flex gap-2 flex-wrap">
+                                                <Button
+                                                    variant="warning"
+                                                    onClick={() => editarProducto(producto)}
+                                                >
+                                                    Editar
+                                                </Button>
+
+                                                <Button
+                                                    variant="danger"
+                                                    onClick={() => eliminarProducto(producto.id)}
+                                                >
+                                                    Eliminar
+                                                </Button>
+                                            </div>
+                                        </>
+                                    )}
+                                </Card.Body>
+                            </Card>
+                        </Col>
+                    ))}
+                </Row>
+            )}
         </Container>
     );
 }
