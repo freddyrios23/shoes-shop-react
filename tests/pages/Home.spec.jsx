@@ -3,6 +3,7 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Home from '../../src/pages/Home';
+import productos from '../../src/data/products';
 
 describe('Home', () => {
 
@@ -10,7 +11,7 @@ describe('Home', () => {
     function renderizarHome() {
         return render(
             <MemoryRouter>
-                <Home />
+                <Home productos={productos} />
             </MemoryRouter>
         );
     }

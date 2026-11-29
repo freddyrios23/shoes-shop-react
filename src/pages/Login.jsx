@@ -31,8 +31,8 @@ function Login() {
       usuariosGuardados = JSON.parse(
         localStorage.getItem('usuarios')
       ) || [];
-    } catch {
-      usuariosGuardados = [];
+    } catch (error) {
+      console.error('Error al recuperar usuarios:', error);
     }
 
     // Verificamos si el usuario existe

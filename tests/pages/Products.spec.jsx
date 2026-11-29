@@ -58,7 +58,7 @@ describe('Products', () => {
         renderizarProducts();
 
         const campoBusqueda = screen.getByPlaceholderText(
-            'Buscar productos...'
+            'Buscar por nombre o marca...'
         );
 
         fireEvent.change(campoBusqueda, {

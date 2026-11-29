@@ -1,4 +1,4 @@
-import api from "./api";
+import api from "./api.js";
 
 // Obtener los métodos de pago disponibles
 export const obtenerMetodosPago = async () => {

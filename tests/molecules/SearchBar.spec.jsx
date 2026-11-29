@@ -9,7 +9,7 @@ describe('Componente SearchBar', () => {
   it('debe mostrar el campo para buscar productos', () => {
     render(<SearchBar />);
 
-    const campo = screen.getByPlaceholderText('Buscar productos...');
+    const campo = screen.getByPlaceholderText('Buscar por nombre o marca...');
 
     expect(campo).toBeTruthy();
   });
@@ -18,7 +18,7 @@ describe('Componente SearchBar', () => {
   it('debe permitir escribir un producto', () => {
     render(<SearchBar />);
 
-    const campo = screen.getByPlaceholderText('Buscar productos...');
+    const campo = screen.getByPlaceholderText('Buscar por nombre o marca...');
 
     fireEvent.change(campo, { target: { value: 'Zapatillas' } });
 
@@ -31,7 +31,7 @@ describe('Componente SearchBar', () => {
 
     render(<SearchBar onSearch={onSearch} />);
 
-    const campo = screen.getByPlaceholderText('Buscar productos...');
+    const campo = screen.getByPlaceholderText('Buscar por nombre o marca...');
     fireEvent.change(campo, { target: { value: 'Zapatillas' } });
 
     fireEvent.click(screen.getByText('Buscar'));
@@ -45,7 +45,7 @@ describe('Componente SearchBar', () => {
 
     render(<SearchBar onSearch={onSearch} />);
 
-    const campo = screen.getByPlaceholderText('Buscar productos...');
+    const campo = screen.getByPlaceholderText('Buscar por nombre o marca...');
     fireEvent.change(campo, { target: { value: 'Zapatos' } });
 
     fireEvent.keyDown(campo, { key: 'Enter' });

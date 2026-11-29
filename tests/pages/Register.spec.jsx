@@ -3,6 +3,7 @@ import React from 'react';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import Register from '../../src/pages/Register';
+import Login from '../../src/pages/Login';
 
 function RutaActual() {
   const location = useLocation();
@@ -31,12 +32,24 @@ describe('Register', () => {
     );
   }
 
+  function renderFlujoRegistroLogin() {
+    return render(
+      <MemoryRouter initialEntries={['/register']}>
+        <Routes>
+          <Route path="/register" element={<Register />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/cart" element={<RutaActual />} />
+        </Routes>
+      </MemoryRouter>
+    );
+  }
+
   function completarFormulario({
     usuario = 'freddy',
-    rut = '12.345.678-9',
+    rut = '12.345.678-5',
     correo = 'freddy@correo.com',
-    clave = '1234',
-    confirmar = '1234'
+    clave = '12345678',
+    confirmar = '12345678'
   } = {}) {
     fireEvent.change(screen.getByLabelText('Nombre de usuario'), {
       target: { value: usuario }
@@ -101,7 +114,7 @@ describe('Register', () => {
 
   it('debe mostrar una alerta si las contraseñas no coinciden', () => {
     renderRegister();
-    completarFormulario({ clave: '1234', confirmar: '5678' });
+    completarFormulario({ confirmar: '87654321' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Registrarse' }));
 
@@ -113,7 +126,12 @@ describe('Register', () => {
   it('debe impedir registrar un nombre de usuario existente', () => {
     localStorage.setItem(
       'usuarios',
-      JSON.stringify([{ usuario: 'freddy', clave: '1234' }])
+      JSON.stringify([{
+        usuario: 'freddy',
+        rut: '12.345.678-5',
+        correo: 'freddy@correo.com',
+        clave: '12345678'
+      }])
     );
 
     renderRegister();
@@ -136,9 +154,9 @@ describe('Register', () => {
 
     expect(usuarios.length).toBe(1);
     expect(usuarios[0].usuario).toBe('freddy');
-    expect(usuarios[0].rut).toBe('12.345.678-9');
+    expect(usuarios[0].rut).toBe('12.345.678-5');
     expect(usuarios[0].correo).toBe('freddy@correo.com');
-    expect(usuarios[0].clave).toBe('1234');
+    expect(usuarios[0].clave).toBe('12345678');
   });
 
   it('debe mostrar un mensaje de registro exitoso', () => {
@@ -157,5 +175,22 @@ describe('Register', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Registrarse' }));
 
     expect(screen.getByText('Ruta actual: /login')).toBeTruthy();
+  });
+
+  it('debe permitir iniciar sesión con la cuenta recién registrada', () => {
+    renderFlujoRegistroLogin();
+    completarFormulario();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Registrarse' }));
+
+    fireEvent.change(screen.getByLabelText('Nombre de usuario'), {
+      target: { value: 'freddy' }
+    });
+    fireEvent.change(screen.getByLabelText('Contraseña'), {
+      target: { value: '12345678' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
+
+    expect(screen.getByText('Ruta actual: /cart')).toBeTruthy();
   });
 });

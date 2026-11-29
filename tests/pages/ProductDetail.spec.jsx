@@ -14,7 +14,7 @@ describe('ProductDetail', () => {
                 <Routes>
                     <Route
                         path="/products/:id"
-                        element={<ProductDetail />}
+                        element={<ProductDetail productos={productos} />}
                     />
                 </Routes>
             </MemoryRouter>
