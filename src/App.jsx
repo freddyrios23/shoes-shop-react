@@ -2,9 +2,11 @@
 import React, { useState, useEffect } from "react";
 import { Routes, Route } from "react-router-dom";
 
+// Componentes generales
 import NavBar from "./components/organims/Navbar";
 import Footer from "./components/organims/Footer";
 
+// Páginas
 import Home from "./pages/Home";
 import Products from "./pages/Products";
 import ProductDetail from "./pages/ProductDetail";
@@ -18,124 +20,48 @@ import Contact from "./pages/Contact";
 import About from "./pages/About";
 import AdminLogin from "./pages/AdminLogin";
 
-// Importamos los productos locales como respaldo
-import productosIniciales from "./data/products";
-
-// Importamos la función que consulta Spring Boot
-import { obtenerZapatillas } from "./services/zapatillasService";
+// Servicio del catálogo
+import { obtenerCatalogoCompleto } from "./services/catalogoService";
 
 function App() {
 
-    // Estado que almacena los productos
-    const [productos, setProductos] = useState(productosIniciales);
+    // Estado que almacena todos los productos de la tienda.
+    const [productos, setProductos] = useState([]);
 
-    // Estado para controlar la carga
-    const [cargando, setCargando] = useState(true);
-
-    // Estado para guardar posibles errores
-    const [errorApi, setErrorApi] = useState("");
-
-    // Se ejecuta cuando se inicia la aplicación
+    // Carga los productos locales y los que vienen del backend.
     useEffect(() => {
-
         const cargarProductos = async () => {
-
-            try {
-                // Solicitamos las zapatillas al backend
-                const respuesta = await obtenerZapatillas();
-
-                // Spring HATEOAS entrega los elementos dentro de _embedded
-                const lista = respuesta?._embedded?.zapatillaDTOList || [];
-
-                // Adaptamos los datos del backend al formato del frontend
-                const productosAPI = lista.map((elemento) => {
-
-                    const producto = elemento;
-
-                    // Buscamos el producto local correspondiente
-                    const productoLocal = productosIniciales.find(
-                        (p) => String(p.id) === String(producto.id)
-                    );
-
-                    return {
-                        id: producto.id,
-                        nombre: producto.nombre,
-                        precio: producto.precio,
-
-                        // Imagen de la API o imagen local de respaldo
-                        imagen: producto.imagen ||
-                            productoLocal?.imagen ||
-                            "/img/Adidas.jpg",
-
-                        // Descripción de la API o descripción local
-                        descripcion: producto.descripcion ||
-                            productoLocal?.descripcion ||
-                            ""
-                    };
-                });
-
-                // Actualizamos los productos con los datos de la API
-                setProductos(productosAPI);
-
-                // Limpiamos posibles errores anteriores
-                setErrorApi("");
-
-            } catch (error) {
-
-                console.error("Error al cargar productos:", error);
-
-                // Conservamos los productos locales si falla el backend
-                setProductos(productosIniciales);
-
-                setErrorApi(
-                    "No se pudo conectar con el servidor. Mostrando productos de respaldo."
-                );
-
-            } finally {
-
-                // Finalizamos el estado de carga
-                setCargando(false);
-            }
+            const catalogo = await obtenerCatalogoCompleto();
+            setProductos(catalogo);
         };
 
         cargarProductos();
-
     }, []);
 
     return (
         <>
+            {/* Barra de navegación */}
             <NavBar />
 
+            {/* Rutas de la aplicación */}
             <Routes>
 
                 {/* Página principal */}
                 <Route
                     path="/"
-                    element={<Home />}
+                    element={<Home productos={productos} />}
                 />
 
                 {/* Catálogo de productos */}
                 <Route
                     path="/products"
-                    element={
-                        <Products
-                            productos={productos}
-                            cargando={cargando}
-                            errorApi={errorApi}
-                        />
-                    }
+                    element={<Products productos={productos} />}
                 />
 
-                {/* Detalle de cada producto */}
+                {/* Detalle de un producto */}
                 <Route
                     path="/products/:id"
-                    element={
-                        <ProductDetail
-                            productos={productos}
-                            cargando={cargando}
-                            errorApi={errorApi}
-                        />
-                    }
+                    element={<ProductDetail productos={productos} />}
                 />
 
                 {/* Carrito de compras */}
@@ -150,9 +76,9 @@ function App() {
                     element={<Checkout />}
                 />
 
-                {/* Confirmación de pago */}
+                {/* Compra realizada */}
                 <Route
-                    path="/pago-exitoso"
+                    path="/success"
                     element={<SuccessPay />}
                 />
 
@@ -168,9 +94,9 @@ function App() {
                     element={<Register />}
                 />
 
-                {/* Administración de productos */}
+                {/* Administración */}
                 <Route
-                    path="/Adminmode"
+                    path="/AdminMode"
                     element={
                         <Adminmode
                             productos={productos}
@@ -179,25 +105,26 @@ function App() {
                     }
                 />
 
-                {/* Otras páginas */}
-                <Route
-                    path="/Contact"
-                    element={<Contact />}
-                />
-
-                <Route
-                    path="/About"
-                    element={<About />}
-                />
-
                 {/* Inicio de sesión administrador */}
                 <Route
                     path="/admin-login"
                     element={<AdminLogin />}
                 />
 
+                {/* Información y contacto */}
+                <Route
+                    path="/contact"
+                    element={<Contact />}
+                />
+
+                <Route
+                    path="/about"
+                    element={<About />}
+                />
+
             </Routes>
 
+            {/* Pie de página */}
             <Footer />
         </>
     );

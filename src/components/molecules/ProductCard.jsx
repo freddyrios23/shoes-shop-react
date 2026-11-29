@@ -1,4 +1,5 @@
 
+import { useState } from "react";
 import { Card } from "react-bootstrap";
 import Image from "../atoms/Image";
 import Button from "../atoms/Button";
@@ -9,14 +10,20 @@ import { agregarProducto } from "../../services/carritoService";
 function ProductCard({ product }) {
     const navigate = useNavigate();
 
-    // Agregamos el producto utilizando el servicio
+    // Obtener la imagen, independientemente de su formato
+    const imagenProducto = product.image || product.imagen || "/img/Adidas.jpg";
+
+    // Controlar si la imagen presenta algún error
+    const [imagenError, setImagenError] = useState(false);
+
+    // Agregar producto al carrito
     const agregarAlCarrito = () => {
         agregarProducto({
             id: product.id,
-            nombre: product.name,
-            precio: product.price,
-            imagen: product.image,
-            descripcion: product.description || ""
+            nombre: product.name || product.nombre,
+            precio: product.price ?? product.precio,
+            imagen: imagenProducto,
+            descripcion: product.description || product.descripcion || ""
         });
 
         alert("¡Producto agregado al carrito!");
@@ -24,20 +31,27 @@ function ProductCard({ product }) {
 
     return (
         <Card className="m-2 h-100">
+
+            {/* Fotografía del producto */}
             <Image
-                src={product.image}
-                alt={product.name}
+                src={imagenError ? "/img/Adidas.jpg" : imagenProducto}
+                alt={product.name || product.nombre}
                 className="product-image"
+                onError={() => setImagenError(true)}
             />
 
             <Card.Body>
+
+                {/* Información del producto */}
                 <CardBody
-                    title={product.name}
-                    description={product.description}
-                    price={product.price}
+                    title={product.name || product.nombre}
+                    description={product.description || product.descripcion}
+                    price={product.price ?? product.precio}
                 />
 
+                {/* Botones */}
                 <div className="d-flex gap-2 mt-auto">
+
                     <Button
                         variant="primary"
                         onClick={() => navigate(`/products/${product.id}`)}
@@ -51,6 +65,7 @@ function ProductCard({ product }) {
                     >
                         Añadir
                     </Button>
+
                 </div>
             </Card.Body>
         </Card>

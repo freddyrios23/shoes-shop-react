@@ -1,26 +1,29 @@
+
 import Text from "../components/atoms/Text";
 import ProductList from "../components/organims/ProductList";
 
-function Home() {
+function Home({ productos = [] }) {
     return (
         <>
-            {/* Título principal de la página de inicio */}
+            {/* Título principal */}
             <Text variant="h1" className="text-center mt-4 home-title">
                 Bienvenidos a Shoes Shop
             </Text>
 
-            {/* Descripción de nuestra tienda */}
+            {/* Descripción de la tienda */}
             <Text variant="p" className="text-center home-description">
                 Tu estilo, tus zapatillas. Encuentra el par perfecto para cada ocasión.
             </Text>
 
-            {/* Título de la sección de productos destacados */}
+            {/* Productos destacados del backend */}
             <Text variant="h2" className="text-center featured-title">
                 Productos destacados
             </Text>
 
-            {/* Mostramos solamente los primeros 3 productos */}
-            <ProductList limite={3} />
+            <ProductList
+                productos={productos}
+                limite={3}
+            />
         </>
     );
 }

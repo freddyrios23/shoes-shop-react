@@ -1,10 +1,17 @@
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Container } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
+
 import CheckoutContent from '../components/organims/CheckoutContent';
 
-// Validar RUT
+import {
+  obtenerMetodosPago,
+  obtenerMetodosEnvio,
+  obtenerComunas
+} from '../services/catalogosService';
+
+// Validar RUT chileno
 function validarRut(rut) {
   const rutLimpio = rut
     .replace(/\./g, '')
@@ -23,7 +30,6 @@ function validarRut(rut) {
 
   for (let i = cuerpo.length - 1; i >= 0; i--) {
     suma += Number(cuerpo[i]) * multiplicador;
-
     multiplicador++;
 
     if (multiplicador > 7) {
@@ -49,13 +55,58 @@ function validarRut(rut) {
 function Checkout() {
   const navigate = useNavigate();
 
-  // Estados del formulario
+  // Datos del cliente
   const [rut, setRut] = useState('');
   const [nombre, setNombre] = useState('');
   const [apellido, setApellido] = useState('');
+  const [telefono, setTelefono] = useState('');
   const [correo, setCorreo] = useState('');
   const [calle, setCalle] = useState('');
+
+  // Selecciones del checkout
   const [comuna, setComuna] = useState('');
+  const [metodoPago, setMetodoPago] = useState('');
+  const [metodoEnvio, setMetodoEnvio] = useState('');
+
+  // Catálogos obtenidos desde el backend
+  const [metodosPago, setMetodosPago] = useState([]);
+  const [metodosEnvio, setMetodosEnvio] = useState([]);
+  const [comunas, setComunas] = useState([]);
+
+  // Estados de carga y errores
+  const [cargandoCatalogos, setCargandoCatalogos] = useState(true);
+  const [errorCatalogos, setErrorCatalogos] = useState('');
+
+  // Cargar catálogos desde Spring Boot
+  useEffect(() => {
+    const cargarCatalogos = async () => {
+      try {
+        setCargandoCatalogos(true);
+        setErrorCatalogos('');
+
+        const [pagos, envios, listaComunas] = await Promise.all([
+          obtenerMetodosPago(),
+          obtenerMetodosEnvio(),
+          obtenerComunas()
+        ]);
+
+        setMetodosPago(Array.isArray(pagos) ? pagos : []);
+        setMetodosEnvio(Array.isArray(envios) ? envios : []);
+        setComunas(Array.isArray(listaComunas) ? listaComunas : []);
+
+      } catch (error) {
+        console.error('Error al cargar catálogos:', error);
+
+        setErrorCatalogos(
+          'No se pudieron cargar los métodos de pago, envío y comunas.'
+        );
+      } finally {
+        setCargandoCatalogos(false);
+      }
+    };
+
+    cargarCatalogos();
+  }, []);
 
   // Recuperar productos del carrito
   const datosGuardados = localStorage.getItem('carrito');
@@ -64,13 +115,16 @@ function Checkout() {
 
   try {
     cartItems = datosGuardados ? JSON.parse(datosGuardados) : [];
-    if (!Array.isArray(cartItems)) cartItems = [];
+
+    if (!Array.isArray(cartItems)) {
+      cartItems = [];
+    }
   } catch (error) {
     console.error('Error al recuperar el carrito:', error);
     cartItems = [];
   }
 
-  // Calcular total de la compra
+  // Calcular total de los productos
   const total = cartItems.reduce((acumulado, item) => {
     const cantidad = Number(item.cantidad) || 1;
     const precio = Number(item.precio) || 0;
@@ -78,29 +132,40 @@ function Checkout() {
     return acumulado + precio * cantidad;
   }, 0);
 
-  // Validación de nombres y apellidos
+  // Validaciones
   const soloLetrasRegex = /^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/;
+  const correoRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const telefonoRegex = /^\+?[0-9]{8,15}$/;
 
   // Procesar compra
   const realizarPago = (e) => {
     e.preventDefault();
 
-    // Comprobar que el carrito tenga productos
+    // Verificar carrito
     if (cartItems.length === 0) {
       alert('Tu carrito está vacío.');
       navigate('/products');
       return;
     }
 
-    // Comprobar campos obligatorios
-    if (!rut.trim() || !nombre.trim() || !correo.trim() || !calle.trim()) {
-      alert('Por favor completa los campos principales.');
+    // Verificar campos obligatorios
+    if (
+      !rut.trim() ||
+      !nombre.trim() ||
+      !telefono.trim() ||
+      !correo.trim() ||
+      !calle.trim() ||
+      !comuna ||
+      !metodoPago ||
+      !metodoEnvio
+    ) {
+      alert('Por favor completa todos los campos obligatorios.');
       return;
     }
 
     // Validar RUT
     if (!validarRut(rut)) {
-      alert('El RUT ingresado no es válido. Revisa el dígito verificador.');
+      alert('El RUT ingresado no es válido.');
       return;
     }
 
@@ -110,23 +175,27 @@ function Checkout() {
       return;
     }
 
-    // Validar apellido
+    // Validar apellido si fue ingresado
     if (apellido.trim() && !soloLetrasRegex.test(apellido.trim())) {
       alert('El apellido solo debe contener letras.');
       return;
     }
 
-    // Validar correo
-    const correoRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    // Validar teléfono
+    if (!telefonoRegex.test(telefono.replace(/[\s-]/g, ''))) {
+      alert('Por favor ingresa un teléfono válido.');
+      return;
+    }
 
+    // Validar correo
     if (!correoRegex.test(correo) || correo.includes('..')) {
       alert('Por favor ingresa un correo válido.');
       return;
     }
 
-    // Confirmar compra
-    localStorage.removeItem('carrito');
-    navigate('/pago-exitoso');
+    // Por ahora solo validamos los datos.
+    // La conexión con POST /api/v1/compras se agregará después.
+    alert('Los datos del checkout fueron validados correctamente.');
   };
 
   return (
@@ -138,12 +207,23 @@ function Checkout() {
         setNombre={setNombre}
         apellido={apellido}
         setApellido={setApellido}
+        telefono={telefono}
+        setTelefono={setTelefono}
         correo={correo}
         setCorreo={setCorreo}
         calle={calle}
         setCalle={setCalle}
         comuna={comuna}
         setComuna={setComuna}
+        metodoPago={metodoPago}
+        setMetodoPago={setMetodoPago}
+        metodoEnvio={metodoEnvio}
+        setMetodoEnvio={setMetodoEnvio}
+        metodosPago={metodosPago}
+        metodosEnvio={metodosEnvio}
+        comunas={comunas}
+        cargandoCatalogos={cargandoCatalogos}
+        errorCatalogos={errorCatalogos}
         total={total}
         realizarPago={realizarPago}
       />
