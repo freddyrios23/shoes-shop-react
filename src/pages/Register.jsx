@@ -1,8 +1,9 @@
 
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import api from '../services/api';
 
-// Validar RUT
+// Validar RUT chileno
 function validarRut(rut) {
   const rutLimpio = rut
     .replace(/\./g, '')
@@ -23,22 +24,16 @@ function validarRut(rut) {
     suma += Number(cuerpo[i]) * multiplicador;
     multiplicador++;
 
-    if (multiplicador > 7) {
-      multiplicador = 2;
-    }
+    if (multiplicador > 7) multiplicador = 2;
   }
 
   const resto = 11 - (suma % 11);
 
   let digitoCalculado;
 
-  if (resto === 11) {
-    digitoCalculado = '0';
-  } else if (resto === 10) {
-    digitoCalculado = 'K';
-  } else {
-    digitoCalculado = String(resto);
-  }
+  if (resto === 11) digitoCalculado = '0';
+  else if (resto === 10) digitoCalculado = 'K';
+  else digitoCalculado = String(resto);
 
   return digitoIngresado === digitoCalculado;
 }
@@ -49,13 +44,15 @@ function Register() {
   const [correo, setCorreo] = useState('');
   const [clave, setClave] = useState('');
   const [confirmarClave, setConfirmarClave] = useState('');
+  const [error, setError] = useState('');
+  const [cargando, setCargando] = useState(false);
 
   const navigate = useNavigate();
 
-  function registrarse(e) {
+  async function registrarse(e) {
     e.preventDefault();
+    setError('');
 
-    // Validar campos obligatorios
     if (
       !usuario.trim() ||
       !rut.trim() ||
@@ -63,109 +60,59 @@ function Register() {
       !clave ||
       !confirmarClave
     ) {
-      alert('Debes completar todos los campos');
+      setError('Debes completar todos los campos');
       return;
     }
 
-    // Validar RUT
     if (!validarRut(rut)) {
-      alert('El RUT ingresado no es válido.');
+      setError('El RUT ingresado no es válido');
       return;
     }
 
-    // Validar correo
+    const correoNormalizado = correo.trim().toLowerCase();
     const correoRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-    if (!correoRegex.test(correo) || correo.includes('..')) {
-      alert('Ingresa un correo electrónico válido');
+    if (!correoRegex.test(correoNormalizado) || correoNormalizado.includes('..')) {
+      setError('Ingresa un correo electrónico válido');
       return;
     }
 
-    // Validar contraseña
     if (clave.length < 8) {
-      alert('La contraseña debe tener al menos 8 caracteres');
+      setError('La contraseña debe tener al menos 8 caracteres');
       return;
     }
 
-    // Confirmar contraseña
     if (clave !== confirmarClave) {
-      alert('Las contraseñas no coinciden');
+      setError('Las contraseñas no coinciden');
       return;
     }
-
-    // Recuperar usuarios guardados
-    let usuarios = [];
 
     try {
-      usuarios = JSON.parse(localStorage.getItem('usuarios')) || [];
+      setCargando(true);
 
-      if (!Array.isArray(usuarios)) {
-        usuarios = [];
-      }
-    } catch (error) {
-      console.error('Error al recuperar usuarios:', error);
+      // Enviamos los datos al backend
+      await api.post('/api/v1/auth/register', {
+        nombre: usuario.trim(),
+        email: correoNormalizado,
+        password: clave
+      });
+
+      alert('¡Registro exitoso! Ahora puedes iniciar sesión.');
+      navigate('/login');
+
+    } catch (err) {
+      console.error('Error al registrar usuario:', err);
+
+      const mensaje = err.response?.data;
+
+      setError(
+        typeof mensaje === 'string'
+          ? mensaje
+          : 'No se pudo completar el registro. Verifica los datos.'
+      );
+    } finally {
+      setCargando(false);
     }
-
-    // Normalizar datos para comparar
-    const usuarioNormalizado = usuario.trim().toLowerCase();
-    const correoNormalizado = correo.trim().toLowerCase();
-
-    const rutNormalizado = rut
-      .replace(/\./g, '')
-      .replace(/-/g, '')
-      .toUpperCase();
-
-    // Verificar usuario duplicado
-    const usuarioExiste = usuarios.some(
-      (u) => u.usuario.toLowerCase() === usuarioNormalizado
-    );
-
-    if (usuarioExiste) {
-      alert('Este nombre de usuario ya está registrado');
-      return;
-    }
-
-    // Verificar RUT duplicado
-    const rutExiste = usuarios.some((u) => {
-      const rutGuardado = u.rut
-        .replace(/\./g, '')
-        .replace(/-/g, '')
-        .toUpperCase();
-
-      return rutGuardado === rutNormalizado;
-    });
-
-    if (rutExiste) {
-      alert('Este RUT ya se encuentra registrado');
-      return;
-    }
-
-    // Verificar correo duplicado
-    const correoExiste = usuarios.some(
-      (u) => u.correo.toLowerCase() === correoNormalizado
-    );
-
-    if (correoExiste) {
-      alert('Este correo electrónico ya está registrado');
-      return;
-    }
-
-    // Crear nuevo usuario
-    const nuevoUsuario = {
-      usuario: usuario.trim(),
-      rut: rut.trim(),
-      correo: correoNormalizado,
-      clave: clave
-    };
-
-    // Guardar usuario
-    usuarios.push(nuevoUsuario);
-
-    localStorage.setItem('usuarios', JSON.stringify(usuarios));
-
-    alert('¡Registro exitoso!');
-
-    navigate('/login');
   }
 
   return (
@@ -175,7 +122,12 @@ function Register() {
       <div className="auth-box">
         <form onSubmit={registrarse}>
 
-          {/* Nombre de usuario */}
+          {error && (
+            <div className="auth-error-msg">
+              <span>{error}</span>
+            </div>
+          )}
+
           <div className="form-group">
             <label className="form-label" htmlFor="register-usuario">
               Nombre de usuario
@@ -185,14 +137,12 @@ function Register() {
               id="register-usuario"
               type="text"
               className="form-input"
-              placeholder="Ej. juanperez"
+              placeholder="Ej. Juan Pérez"
               value={usuario}
               onChange={(e) => setUsuario(e.target.value)}
-              autoComplete="username"
             />
           </div>
 
-          {/* RUT */}
           <div className="form-group">
             <label className="form-label" htmlFor="register-rut">
               RUT
@@ -208,7 +158,6 @@ function Register() {
             />
           </div>
 
-          {/* Correo */}
           <div className="form-group">
             <label className="form-label" htmlFor="register-correo">
               Correo electrónico
@@ -225,7 +174,6 @@ function Register() {
             />
           </div>
 
-          {/* Contraseña */}
           <div className="form-group">
             <label className="form-label" htmlFor="register-clave">
               Contraseña
@@ -242,7 +190,6 @@ function Register() {
             />
           </div>
 
-          {/* Confirmar contraseña */}
           <div className="form-group">
             <label className="form-label" htmlFor="register-confirmar">
               Confirmar contraseña
@@ -259,8 +206,12 @@ function Register() {
             />
           </div>
 
-          <button type="submit" className="btn-pill">
-            Registrarse
+          <button
+            type="submit"
+            className="btn-pill"
+            disabled={cargando}
+          >
+            {cargando ? 'Registrando...' : 'Registrarse'}
           </button>
 
         </form>
@@ -269,7 +220,6 @@ function Register() {
           <span>¿Ya tienes cuenta?</span>
           <Link to="/login">Inicia sesión</Link>
         </div>
-
       </div>
     </div>
   );
