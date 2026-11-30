@@ -1,55 +1,128 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Input } from '../components/atoms/Input';
-import Button from '../components/atoms/Button';
-import Text from '../components/atoms/Text';
-
+import api from '../services/api';
 
 function AdminLogin() {
     const [usuario, setUsuario] = useState('');
     const [clave, setClave] = useState('');
+    const [error, setError] = useState('');
+    const [cargando, setCargando] = useState(false);
+
     const navigate = useNavigate();
 
-    function ingresar(e) {
+    async function ingresar(e) {
         e.preventDefault();
+        setError('');
 
-        if (usuario === 'admin' && clave === '1234') {
+        if (!usuario.trim() || !clave) {
+            setError('Ingresa tu correo y contraseña');
+            return;
+        }
+
+        try {
+            setCargando(true);
+
+            // Iniciar sesión utilizando el backend
+            const respuesta = await api.post('/api/v1/auth/login', {
+                email: usuario.trim(),
+                password: clave
+            });
+
+            const datos = respuesta.data;
+
+            // Comprobar que la cuenta sea administradora
+            if (datos.role !== 'ADMIN') {
+                setError('Esta cuenta no tiene permisos de administrador.');
+                return;
+            }
+
+            // Guardar el JWT y los datos del administrador
+            localStorage.setItem('token', datos.token);
+            localStorage.setItem('usuarioActivo', JSON.stringify(datos));
+
+            alert(`¡Bienvenido administrador ${datos.nombre}!`);
+
             navigate('/Adminmode');
-        } else {
-            alert('Usuario o contraseña incorrectos');
+
+        } catch (err) {
+            console.error('Error al iniciar sesión:', err);
+
+            setError(
+                err.response?.data ||
+                'Usuario o contraseña incorrectos.'
+            );
+        } finally {
+            setCargando(false);
         }
     }
 
     return (
-        <div style={{
-            border: '1px solid black',
-            padding: '20px',
-            width: '300px',
-            margin: '170px auto'
-        }}>
-            <Text variant="h2">Modo administrador</Text>
+        <div className="auth-wrapper">
+            <h1 className="auth-title">Modo administrador</h1>
 
-            <form onSubmit={ingresar}>
-                <Text>Usuario</Text>
-                <Input
-                    value={usuario}
-                    onChange={(e) => setUsuario(e.target.value)}
-                    placeholder="Ingrese usuario"
-                />
+            <div className="auth-box">
+                <form onSubmit={ingresar}>
 
-                <Text>Contraseña</Text>
-                <Input
-                    type="password"
-                    value={clave}
-                    onChange={(e) => setClave(e.target.value)}
-                    placeholder="Contraseña"
-                />
+                    {error && (
+                        <div className="auth-error-msg">
+                            <span>{error}</span>
+                        </div>
+                    )}
 
-                <br />
-                <br />
+                    <div className="form-group">
+                        <label
+                            className="form-label"
+                            htmlFor="admin-usuario"
+                        >
+                            Correo electrónico
+                        </label>
 
-                <Button type="submit">Ingresar</Button>
-            </form>
+                        <input
+                            id="admin-usuario"
+                            type="email"
+                            className="form-input"
+                            placeholder="Ingresa tu correo"
+                            value={usuario}
+                            onChange={(e) => {
+                                setUsuario(e.target.value);
+                                setError('');
+                            }}
+                            autoComplete="username"
+                        />
+                    </div>
+
+                    <div className="form-group">
+                        <label
+                            className="form-label"
+                            htmlFor="admin-clave"
+                        >
+                            Contraseña
+                        </label>
+
+                        <input
+                            id="admin-clave"
+                            type="password"
+                            className="form-input"
+                            placeholder="Ingresa tu contraseña"
+                            value={clave}
+                            onChange={(e) => {
+                                setClave(e.target.value);
+                                setError('');
+                            }}
+                            autoComplete="current-password"
+                        />
+                    </div>
+
+                    <button
+                        type="submit"
+                        className="btn-pill"
+                        disabled={cargando}
+                    >
+                        {cargando ? 'Ingresando...' : 'Ingresar'}
+                    </button>
+
+                </form>
+            </div>
         </div>
     );
 }
