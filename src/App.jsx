@@ -26,7 +26,7 @@ import { obtenerCatalogoCompleto } from "./services/catalogoService";
 function App() {
     const [productos, setProductos] = useState([]);
 
-    // Cargar catálogo de productos
+    // Cargar catálogo de productos desde el servicio
     useEffect(() => {
         const cargarProductos = async () => {
             try {
@@ -64,33 +64,18 @@ function App() {
                 />
 
                 {/* Carrito */}
-                <Route
-                    path="/cart"
-                    element={<Cart />}
-                />
+                <Route path="/cart" element={<Cart />} />
 
                 {/* Checkout */}
-                <Route
-                    path="/checkout"
-                    element={<Checkout />}
-                />
+                <Route path="/checkout" element={<Checkout />} />
 
                 {/* Confirmación de compra */}
-                <Route
-                    path="/pago-exitoso"
-                    element={<SuccessPay />}
-                />
+                <Route path="/pago-exitoso" element={<SuccessPay />} />
+                <Route path="/success" element={<SuccessPay />} />
 
                 {/* Autenticación */}
-                <Route
-                    path="/login"
-                    element={<Login />}
-                />
-
-                <Route
-                    path="/register"
-                    element={<Register />}
-                />
+                <Route path="/login" element={<Login />} />
+                <Route path="/register" element={<Register />} />
 
                 {/* Administración */}
                 <Route
@@ -109,15 +94,8 @@ function App() {
                 />
 
                 {/* Información */}
-                <Route
-                    path="/contact"
-                    element={<Contact />}
-                />
-
-                <Route
-                    path="/about"
-                    element={<About />}
-                />
+                <Route path="/contact" element={<Contact />} />
+                <Route path="/about" element={<About />} />
             </Routes>
 
             <Footer />
