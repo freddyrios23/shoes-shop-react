@@ -107,6 +107,17 @@ function Checkout() {
         setMetodosEnvio(Array.isArray(envios) ? envios : []);
         setComunas(Array.isArray(listaComunas) ? listaComunas : []);
 
+
+        // MOSTRAR LOS DATOS RECIBIDOS
+        console.log("COMUNAS:", listaComunas);
+        console.log("MÉTODOS DE PAGO:", pagos);
+        console.log("MÉTODOS DE ENVÍO:", envios);
+
+
+
+
+
+
       } catch (error) {
         console.error('Error al cargar catálogos:', error);
 
