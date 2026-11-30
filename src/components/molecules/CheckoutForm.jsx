@@ -15,7 +15,6 @@ function CheckoutForm({
   telefono,
   setTelefono,
   correo,
-  setCorreo,
   calle,
   setCalle,
   comuna,
@@ -24,19 +23,26 @@ function CheckoutForm({
   setMetodoPago,
   metodoEnvio,
   setMetodoEnvio,
-  metodosPago,
-  metodosEnvio,
-  comunas,
+  metodosPago = [],
+  metodosEnvio = [],
+  comunas = [],
   cargandoCatalogos,
   errorCatalogos,
+  procesandoCompra,
   total,
   realizarPago
 }) {
-  // Obtener el identificador y nombre de cada opción
-  // Se utilizan los campos habituales de nuestros catálogos.
+
+  // Obtener identificador de cada opción
   const obtenerId = (item) => item.id;
+
+  // Obtener nombre de cada opción
   const obtenerNombre = (item) =>
-    item.nombre || item.descripcion || item.nombreComuna || 'Opción';
+    item.nombre ||
+    item.tipo ||
+    item.descripcion ||
+    item.nombreComuna ||
+    'Opción';
 
   return (
     <Form onSubmit={realizarPago}>
@@ -92,16 +98,18 @@ function CheckoutForm({
         />
       </Form.Group>
 
-      {/* Correo */}
+      {/* Correo de la cuenta */}
       <Form.Group className="mb-3">
         <Form.Label>Correo electrónico</Form.Label>
         <Input
           type="email"
           value={correo}
-          onChange={(e) => setCorreo(e.target.value)}
           placeholder="ejemplo@correo.com"
-          required
+          disabled
         />
+        <Form.Text className="text-muted">
+          Correo asociado a tu cuenta.
+        </Form.Text>
       </Form.Group>
 
       {/* Dirección */}
@@ -123,7 +131,7 @@ function CheckoutForm({
           value={comuna}
           onChange={(e) => setComuna(e.target.value)}
           required
-          disabled={cargandoCatalogos}
+          disabled={cargandoCatalogos || !!errorCatalogos}
         >
           <option value="">Selecciona una comuna</option>
 
@@ -142,7 +150,7 @@ function CheckoutForm({
           value={metodoPago}
           onChange={(e) => setMetodoPago(e.target.value)}
           required
-          disabled={cargandoCatalogos}
+          disabled={cargandoCatalogos || !!errorCatalogos}
         >
           <option value="">Selecciona un método de pago</option>
 
@@ -161,37 +169,56 @@ function CheckoutForm({
           value={metodoEnvio}
           onChange={(e) => setMetodoEnvio(e.target.value)}
           required
-          disabled={cargandoCatalogos}
+          disabled={cargandoCatalogos || !!errorCatalogos}
         >
           <option value="">Selecciona un método de envío</option>
 
           {metodosEnvio.map((item) => (
             <option key={obtenerId(item)} value={obtenerId(item)}>
-              {obtenerNombre(item)}
+              {obtenerNombre(item)} - $
+              {Number(item.costo || 0).toLocaleString('es-CL')}
             </option>
           ))}
         </Form.Select>
       </Form.Group>
 
+      {/* Cargando catálogos */}
       {cargandoCatalogos && (
-        <p className="text-muted">Cargando opciones...</p>
+        <p className="text-muted">
+          Cargando opciones...
+        </p>
       )}
 
+      {/* Error de catálogos */}
       {errorCatalogos && (
-        <p className="text-danger">{errorCatalogos}</p>
+        <p className="text-danger">
+          {errorCatalogos}
+        </p>
       )}
 
       <hr className="my-4" />
 
       {/* Total y botón */}
       <div className="d-flex justify-content-between align-items-center flex-wrap gap-3">
+
         <Text variant="h3">
           Total a Pagar: ${Number(total).toLocaleString('es-CL')}
         </Text>
 
-        <Button variant="success" type="submit">
-          Pagar ahora ${Number(total).toLocaleString('es-CL')}
+        <Button
+          variant="success"
+          type="submit"
+          disabled={
+            procesandoCompra ||
+            cargandoCatalogos ||
+            !!errorCatalogos
+          }
+        >
+          {procesandoCompra
+            ? 'Procesando compra...'
+            : `Pagar ahora $${Number(total).toLocaleString('es-CL')}`}
         </Button>
+
       </div>
 
     </Form>

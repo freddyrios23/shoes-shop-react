@@ -1,5 +1,7 @@
+
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import api from '../services/api';
 import Button from '../components/atoms/Button';
 
 function Login() {
@@ -7,62 +9,51 @@ function Login() {
   const [clave, setClave] = useState('');
   const [error, setError] = useState('');
   const [mostrarAdmin, setMostrarAdmin] = useState(false);
+  const [cargando, setCargando] = useState(false);
 
   const navigate = useNavigate();
 
-  function iniciarSesion(e) {
+  async function iniciarSesion(e) {
     e.preventDefault();
     setError('');
 
-    if (usuario.trim() === '') {
-      alert('Por favor ingresa tu nombre de usuario');
+    if (!usuario.trim() || !clave) {
+      setError('Ingresa tu correo y contraseña');
       return;
     }
-
-    if (clave === '') {
-      alert('Por favor ingresa tu contraseña');
-      return;
-    }
-
-    // Buscamos los usuarios guardados en localStorage
-    let usuariosGuardados = [];
 
     try {
-      usuariosGuardados = JSON.parse(
-        localStorage.getItem('usuarios')
-      ) || [];
-    } catch (error) {
-      console.error('Error al recuperar usuarios:', error);
+      setCargando(true);
+
+      // Enviamos las credenciales al backend
+      const respuesta = await api.post('/api/v1/auth/login', {
+        email: usuario.trim(),
+        password: clave
+      });
+
+      const datos = respuesta.data;
+
+      // Guardamos el JWT para las siguientes peticiones
+      localStorage.setItem('token', datos.token);
+
+      // Guardamos los datos del usuario autenticado
+      localStorage.setItem('usuarioActivo', JSON.stringify(datos));
+
+      alert(`¡Bienvenido/a ${datos.nombre}!`);
+
+      // Conservamos la navegación actual
+      navigate('/cart');
+
+    } catch (err) {
+      console.error('Error al iniciar sesión:', err);
+
+      setError(
+        err.response?.data ||
+        'No se pudo iniciar sesión. Revisa tus credenciales.'
+      );
+    } finally {
+      setCargando(false);
     }
-
-    // Verificamos si el usuario existe
-    const usuarioEncontrado = usuariosGuardados.find(
-      (u) => u.usuario.toLowerCase() === usuario.trim().toLowerCase()
-    );
-
-    if (!usuarioEncontrado) {
-      const mensajeError = 'Usuario no encontrado';
-      setError(mensajeError);
-      alert(mensajeError);
-      return;
-    }
-
-    // Verificamos la contraseña
-    if (usuarioEncontrado.clave !== clave) {
-      const mensajeError = 'Contraseña incorrecta';
-      setError(mensajeError);
-      alert(mensajeError);
-      return;
-    }
-
-    // Guardamos la sesión activa del usuario
-    localStorage.setItem(
-      'usuarioActivo',
-      JSON.stringify(usuarioEncontrado)
-    );
-
-    alert('¡Inicio de sesión exitoso!');
-    navigate('/cart');
   }
 
   return (
@@ -71,7 +62,6 @@ function Login() {
 
       <div className="auth-box">
         <form onSubmit={iniciarSesion}>
-          {/* Mensaje de error visual */}
           {error && (
             <div className="auth-error-msg">
               <span>{error}</span>
@@ -80,17 +70,18 @@ function Login() {
 
           <div className="form-group">
             <label className="form-label" htmlFor="login-usuario">
-              Nombre de usuario
+              Correo electrónico
             </label>
+
             <input
               id="login-usuario"
-              type="text"
+              type="email"
               className="form-input"
-              placeholder="Ingresa tu usuario"
+              placeholder="Ingresa tu correo"
               value={usuario}
               onChange={(e) => {
                 setUsuario(e.target.value);
-                if (error) setError('');
+                setError('');
               }}
               autoComplete="username"
             />
@@ -100,6 +91,7 @@ function Login() {
             <label className="form-label" htmlFor="login-clave">
               Contraseña
             </label>
+
             <input
               id="login-clave"
               type="password"
@@ -108,14 +100,18 @@ function Login() {
               value={clave}
               onChange={(e) => {
                 setClave(e.target.value);
-                if (error) setError('');
+                setError('');
               }}
               autoComplete="current-password"
             />
           </div>
 
-          <button type="submit" className="btn-pill">
-            Iniciar sesión
+          <button
+            type="submit"
+            className="btn-pill"
+            disabled={cargando}
+          >
+            {cargando ? 'Ingresando...' : 'Iniciar sesión'}
           </button>
         </form>
 

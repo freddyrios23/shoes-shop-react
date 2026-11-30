@@ -4,6 +4,7 @@ import { Container } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
 
 import CheckoutContent from '../components/organims/CheckoutContent';
+import api from '../services/api';
 
 import {
   obtenerMetodosPago,
@@ -55,12 +56,23 @@ function validarRut(rut) {
 function Checkout() {
   const navigate = useNavigate();
 
+  // Recuperar usuario autenticado
+  const [usuarioActivo] = useState(() => {
+    try {
+      return JSON.parse(
+        localStorage.getItem('usuarioActivo') || 'null'
+      );
+    } catch {
+      return null;
+    }
+  });
+
   // Datos del cliente
   const [rut, setRut] = useState('');
   const [nombre, setNombre] = useState('');
   const [apellido, setApellido] = useState('');
   const [telefono, setTelefono] = useState('');
-  const [correo, setCorreo] = useState('');
+  const [correo, setCorreo] = useState(usuarioActivo?.email || '');
   const [calle, setCalle] = useState('');
 
   // Selecciones del checkout
@@ -68,7 +80,7 @@ function Checkout() {
   const [metodoPago, setMetodoPago] = useState('');
   const [metodoEnvio, setMetodoEnvio] = useState('');
 
-  // Catálogos obtenidos desde el backend
+  // Catálogos del backend
   const [metodosPago, setMetodosPago] = useState([]);
   const [metodosEnvio, setMetodosEnvio] = useState([]);
   const [comunas, setComunas] = useState([]);
@@ -76,8 +88,9 @@ function Checkout() {
   // Estados de carga y errores
   const [cargandoCatalogos, setCargandoCatalogos] = useState(true);
   const [errorCatalogos, setErrorCatalogos] = useState('');
+  const [procesandoCompra, setProcesandoCompra] = useState(false);
 
-  // Cargar catálogos desde Spring Boot
+  // Cargar catálogos
   useEffect(() => {
     const cargarCatalogos = async () => {
       try {
@@ -108,12 +121,11 @@ function Checkout() {
     cargarCatalogos();
   }, []);
 
-  // Recuperar productos del carrito
-  const datosGuardados = localStorage.getItem('carrito');
-
+  // Recuperar carrito
   let cartItems = [];
 
   try {
+    const datosGuardados = localStorage.getItem('carrito');
     cartItems = datosGuardados ? JSON.parse(datosGuardados) : [];
 
     if (!Array.isArray(cartItems)) {
@@ -124,7 +136,7 @@ function Checkout() {
     cartItems = [];
   }
 
-  // Calcular total de los productos
+  // Calcular total
   const total = cartItems.reduce((acumulado, item) => {
     const cantidad = Number(item.cantidad) || 1;
     const precio = Number(item.precio) || 0;
@@ -138,8 +150,19 @@ function Checkout() {
   const telefonoRegex = /^\+?[0-9]{8,15}$/;
 
   // Procesar compra
-  const realizarPago = (e) => {
+  const realizarPago = async (e) => {
     e.preventDefault();
+
+    if (procesandoCompra) return;
+
+    // Verificar autenticación
+    const token = localStorage.getItem('token');
+
+    if (!token || !usuarioActivo?.email) {
+      alert('Debes iniciar sesión para realizar una compra.');
+      navigate('/login');
+      return;
+    }
 
     // Verificar carrito
     if (cartItems.length === 0) {
@@ -175,7 +198,7 @@ function Checkout() {
       return;
     }
 
-    // Validar apellido si fue ingresado
+    // Validar apellido
     if (apellido.trim() && !soloLetrasRegex.test(apellido.trim())) {
       alert('El apellido solo debe contener letras.');
       return;
@@ -188,14 +211,79 @@ function Checkout() {
     }
 
     // Validar correo
-    if (!correoRegex.test(correo) || correo.includes('..')) {
+    if (!correoRegex.test(correo.trim()) || correo.includes('..')) {
       alert('Por favor ingresa un correo válido.');
       return;
     }
 
-    // Por ahora solo validamos los datos.
-    // La conexión con POST /api/v1/compras se agregará después.
-    alert('Los datos del checkout fueron validados correctamente.');
+    // Preparar datos para CompraRequestDTO
+    const compra = {
+      rut: rut.trim().replace(/\./g, '').toUpperCase(),
+      nombre: `${nombre.trim()} ${apellido.trim()}`.trim(),
+      telefono: telefono.trim(),
+
+      // El backend utiliza el correo autenticado mediante JWT
+      correo: usuarioActivo.email,
+
+      direccion: calle.trim(),
+      comunaId: Number(comuna),
+      metodoPagoId: Number(metodoPago),
+      metodoEnvioId: Number(metodoEnvio),
+
+      productos: cartItems.map((item) => ({
+        zapatillaId: Number(item.id),
+        cantidad: Number(item.cantidad) || 1
+      }))
+    };
+
+    try {
+      setProcesandoCompra(true);
+
+      // Axios agrega automáticamente el JWT mediante el interceptor
+      const respuesta = await api.post('/api/v1/compras', compra);
+
+      console.log('Compra registrada:', respuesta.data);
+
+      // Vaciar carrito después de confirmar la compra
+      localStorage.removeItem('carrito');
+
+      alert('¡Tu compra fue registrada correctamente!');
+
+      // Ir a página de éxito
+      navigate('/pago-exitoso', {
+        state: {
+          compra: respuesta.data
+        }
+      });
+
+    } catch (error) {
+      console.error('Error al registrar compra:', error);
+
+      if (error.response?.status === 401) {
+        alert('Tu sesión expiró. Inicia sesión nuevamente.');
+        localStorage.removeItem('token');
+        localStorage.removeItem('usuarioActivo');
+        navigate('/login');
+        return;
+      }
+
+      if (error.response?.status === 403) {
+        alert('No tienes permisos para realizar esta compra.');
+        return;
+      }
+
+      const mensaje =
+        error.response?.data?.message ||
+        error.response?.data?.error ||
+        (typeof error.response?.data === 'string'
+          ? error.response.data
+          : 'No se pudo registrar la compra. Intenta nuevamente.');
+
+      alert(mensaje);
+
+    } finally {
+      setProcesandoCompra(false);
+    }
   };
 
   return (
@@ -224,6 +312,7 @@ function Checkout() {
         comunas={comunas}
         cargandoCatalogos={cargandoCatalogos}
         errorCatalogos={errorCatalogos}
+        procesandoCompra={procesandoCompra}
         total={total}
         realizarPago={realizarPago}
       />

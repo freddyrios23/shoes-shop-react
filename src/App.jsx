@@ -24,15 +24,17 @@ import AdminLogin from "./pages/AdminLogin";
 import { obtenerCatalogoCompleto } from "./services/catalogoService";
 
 function App() {
-
-    // Estado que almacena todos los productos de la tienda.
     const [productos, setProductos] = useState([]);
 
-    // Carga los productos locales y los que vienen del backend.
+    // Cargar catálogo de productos
     useEffect(() => {
         const cargarProductos = async () => {
-            const catalogo = await obtenerCatalogoCompleto();
-            setProductos(catalogo);
+            try {
+                const catalogo = await obtenerCatalogoCompleto();
+                setProductos(catalogo);
+            } catch (error) {
+                console.error("Error al cargar productos:", error);
+            }
         };
 
         cargarProductos();
@@ -40,55 +42,51 @@ function App() {
 
     return (
         <>
-            {/* Barra de navegación */}
             <NavBar />
 
-            {/* Rutas de la aplicación */}
             <Routes>
-
                 {/* Página principal */}
                 <Route
                     path="/"
                     element={<Home productos={productos} />}
                 />
 
-                {/* Catálogo de productos */}
+                {/* Catálogo */}
                 <Route
                     path="/products"
                     element={<Products productos={productos} />}
                 />
 
-                {/* Detalle de un producto */}
+                {/* Detalle del producto */}
                 <Route
                     path="/products/:id"
                     element={<ProductDetail productos={productos} />}
                 />
 
-                {/* Carrito de compras */}
+                {/* Carrito */}
                 <Route
                     path="/cart"
                     element={<Cart />}
                 />
 
-                {/* Proceso de compra */}
+                {/* Checkout */}
                 <Route
                     path="/checkout"
                     element={<Checkout />}
                 />
 
-                {/* Compra realizada */}
+                {/* Confirmación de compra */}
                 <Route
-                    path="/success"
+                    path="/pago-exitoso"
                     element={<SuccessPay />}
                 />
 
-                {/* Inicio de sesión */}
+                {/* Autenticación */}
                 <Route
                     path="/login"
                     element={<Login />}
                 />
 
-                {/* Registro de usuarios */}
                 <Route
                     path="/register"
                     element={<Register />}
@@ -105,13 +103,12 @@ function App() {
                     }
                 />
 
-                {/* Inicio de sesión administrador */}
                 <Route
                     path="/admin-login"
                     element={<AdminLogin />}
                 />
 
-                {/* Información y contacto */}
+                {/* Información */}
                 <Route
                     path="/contact"
                     element={<Contact />}
@@ -121,10 +118,8 @@ function App() {
                     path="/about"
                     element={<About />}
                 />
-
             </Routes>
 
-            {/* Pie de página */}
             <Footer />
         </>
     );
